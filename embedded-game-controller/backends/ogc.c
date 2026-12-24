@@ -549,6 +549,10 @@ static void handle_device_change_reply(int host_fd, areply *reply)
         device->ready = false;
         PUB(device)->connection = EGC_CONNECTION_USB;
 
+        /* Check the receiver mode in device_set_ready() after ATTACHFINISH. */
+        if (vid == 0x2dc8 && pid == 0x301c)
+            continue;
+
         if (!report_event(EGC_EVENT_DEVICE_ADDED, device)) {
             usb_hid_v5_release(host_fd, device->usb.dev_id);
             PUB(device)->connection = EGC_CONNECTION_DISCONNECTED;
@@ -590,9 +594,39 @@ static int usb_hid_init()
     return ret;
 }
 
+/**
+ * Finish USB enumeration before submitting the first interrupt read.
+ * The Ultimate 2C uses 2dc8:301c both before and after pairing. Reading the
+ * report descriptor starts input on IOS58 and distinguishes the active gamepad
+ * (05 01 09 05) from the idle vendor interface (06 a0 ff 09).
+ */
 static void device_set_ready(ogc_device_t *device)
 {
     EGC_DEBUG("");
+    if (device->desc.vendor_id == 0x2dc8 && device->desc.product_id == 0x301c) {
+        static u8 report[512] ATTRIBUTE_ALIGN(32);
+        static const u8 gamepad[] = { 0x05, 0x01, 0x09, 0x05 };
+        struct usb_hid_v5_transfer transfer ATTRIBUTE_ALIGN(32) = {
+            .dev_id = device->usb.dev_id,
+            .ctrl = { .bmRequestType = 0x81,
+                     .bmRequest = EGC_USB_REQ_GETDESCRIPTOR,
+                     .wValue = EGC_USB_DT_REPORT << 8 },
+        };
+        ioctlv vectors[] = {
+            { &transfer, sizeof(transfer) },
+            {    report,   sizeof(report) }
+        };
+
+        memset(report, 0, sizeof(gamepad));
+        int rc = os_ioctlv(device->usb.host_fd, USBV5_IOCTL_CTRLMSG, 1, 1, vectors);
+        if (rc < 0 || memcmp(report, gamepad, sizeof(gamepad)) ||
+            !report_event(EGC_EVENT_DEVICE_ADDED, device)) {
+            usb_hid_v5_release(device->usb.host_fd, device->usb.dev_id);
+            ogc_device_free(device);
+            return;
+        }
+    }
+
     device->ready = true;
 
     /* Check if we have any pending transfers which can be submitted */

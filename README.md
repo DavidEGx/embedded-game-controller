@@ -12,7 +12,11 @@ A static library for embedded devices to interact with Game Controllers over USB
 | DualShock 4 [CUH-ZCT1x]  | Sony Corp.  | 054c      | 05c4       |
 | DualShock 4 [CUH-ZCT2x]  | Sony Corp.  | 054c      | 09cc       |
 | Generic PC controller    | Dragonrise  | 0079      | 0006       |
+| Ultimate 2C Wireless     | 8BitDo      | 2dc8      | 301c       |
 
+- The 8BitDo Ultimate 2C Wireless Controller for Windows PC and Android was tested on Wii with its
+  2.4 GHz USB receiver. LT and RT report digital values on the trigger axes. L4 and R4 map to the
+  primary paddles. The star and square buttons do not produce separate input events in this mode.
 - DS3 and DS4 support includes LEDs, rumble, and the accelerometer
 - DS4's touchpad is used to emulate the Wiimote IR Camera pointer
 - Both controllers emulate a Wiimote with the Nunchuk and Classic Controller extensions connected. Press L1+L3 to switch between them

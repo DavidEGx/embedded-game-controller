@@ -406,6 +406,19 @@ static int update_device_list(void)
             EGC_DEBUG("USB name %s", name);
         }
 
+        /* The Ultimate 2C receiver re-enumerates with the same IDs when paired.
+         * On IOS58 the first interrupt read stayed pending until we requested
+         * the HID report descriptor for interface zero on the new handle. */
+        if (vid == 0x2dc8 && pid == 0x301c) {
+            static u8 report_desc[512] ATTRIBUTE_ALIGN(32);
+            ret = USB_ReadCtrlMsg(device->usb.fd, 0x81, EGC_USB_REQ_GETDESCRIPTOR,
+                                  EGC_USB_DT_REPORT << 8, 0, sizeof(report_desc), report_desc);
+            if (ret < 0) {
+                USB_CloseDevice(&device->usb.fd);
+                continue;
+            }
+        }
+
         /* We have ownership, populate the device info */
         memset(&device->timer_task, 0, sizeof(device->timer_task));
         device->timer_callback = NULL;
